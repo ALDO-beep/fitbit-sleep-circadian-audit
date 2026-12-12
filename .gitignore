@@ -1,0 +1,17 @@
+# Raw personal Fitbit / Google Takeout exports (never commit)
+sleep_data/
+heart_rate_data/
+*.zip
+
+# Local high-frequency & dated Parquet/CSV files
+*.parquet
+master_daily.csv
+learning.ipynb
+
+# Virtual environments & Jupyter checkpoints
+project_venv/
+.venv/
+venv/
+.ipynb_checkpoints/
+__pycache__/
+.DS_Store
