@@ -28,7 +28,7 @@ On a fresh clone, the script reads the [public daily dataset](data/anonymized_da
 
 ![Scatter plot comparing Fitbit Sleep Scores with scores fitted from exported measurements](figures/fig2_fitbit_score_audit.png)
 
-Additional figures show [longitudinal trends](figures/fig1_longitudinal_baselines.png), [stage estimates and the experimental score](figures/fig3_debiasing_and_phys_score.png), [sleep timing and overnight heart rate](figures/fig4_circadian_and_hr_nadir.png), and [heart-rate measures grouped by sleep duration](figures/fig5_personal_sleep_sweet_spot.png).
+Additional figures show [longitudinal trends](figures/fig1_longitudinal_baselines.png), [stage estimates and the experimental score](figures/fig3_debiasing_and_phys_score.png), ![sleep timing and overnight heart rate](figures/fig4_circadian_and_hr_nadir.png), and ![heart-rate measures grouped by sleep duration](figures/fig5_personal_sleep_sweet_spot.png).
 
 ### Comparing the two scores
 
