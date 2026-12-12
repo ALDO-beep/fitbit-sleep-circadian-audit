@@ -1,113 +1,68 @@
-# Open-Source Fitbit & Google Health Analytics: Sleep, Recovery & Circadian Audit
+# Fitbit Sleep and Circadian Audit
 
-An open-source, reproducible data science toolkit that turns raw Fitbit / Google Health exports into clear, medically grounded insights about your sleep quality, biological clock, and daily recovery.
+I started this project in my spare time as a student because I wanted to get more out of my Fitbit data. The app gives me a Sleep Score for each night. The export lets me ask what changed alongside that score, how my sleep timing varied, and how sleep duration related to my resting heart rate the following day.
 
-Whether you are an everyday Fitbit owner trying to discover how many hours of sleep your body actually needs, or a researcher reviewing wearable signal processing and longitudinal autonomic modeling, this repository is designed to be approachable, self-contained, and immediately runnable.
+I’m sharing the notebooks and a daily dataset so other Fitbit users can explore those questions. I’ve included the data preparation and analysis so students, instructors, and researchers can review how I arrived at the results. The project is an exploratory case study based on my own records.
 
----
+## Run the audit
 
-## What This Project Does (In Plain English)
-
-Smartwatches record millions of heartbeats and movement readings, yet the single "Sleep Score" shown inside the app hides how those numbers are calculated—and often gives an 84 or 86 for 6 hours of sleep.
-
-Using **835 days** of continuous longitudinal wearable telemetry (**26.67 million** raw 5-second heart-rate readings and **62,510** sleep-stage intervals collected between August 2024 and December 2026), this pipeline answers four practical questions:
-
-1. **How does Google/Fitbit actually calculate your Sleep Score?** We reverse-engineered the proprietary 0–100 formula to **92.7% accuracy ($R^2 = 0.9266$, average error 1.37 points)** using only raw sleep measurements.
-2. **How accurate are wrist-worn Deep and REM sleep estimates?** Wristbands use green LEDs (photoplethysmography, PPG) rather than brainwave sensors (EEG), causing systematic stage misclassifications. We apply a mathematical correction matrix ($C^{-1}$) derived from clinical Dreem 2 EEG validation studies to debias Deep and REM durations.
-3. **How many hours of sleep does *your* body actually need?** Instead of trusting a generic score, we compare how much you slept last night against two independent physical recovery markers the next day: **Resting Heart Rate (RHR)** and **Heart Rate Variability (HRV)**.
-4. **Is your biological clock aligned with your schedule?** By locating the exact 30-minute window each night when your heart rate reaches its lowest point (the **nocturnal HR nadir**), we measure whether late bedtimes or weekend schedule shifts delay physical recovery.
-
----
-
-## How to Use This Repository
-
-### Option 1: Try It Immediately (No Fitbit Required — 30 Seconds)
-We include a date-stripped, anonymized 835-day dataset (`data/anonymized_daily_cohort.csv`) so anyone can test the code and verify every statistical result right away:
+You can run the summary without a Fitbit account or a personal export.
 
 ```bash
-git clone [https://github.com/](https://github.com/)<your-username>/<your-repo-name>.git
-cd <your-repo-name>
-pip install -r requirements.txt
+git clone https://github.com/ALDO-beep/fitbit-sleep-circadian-audit.git
+cd fitbit-sleep-circadian-audit
+python -m pip install -r requirements.txt
 python run_audit.py
 ```
-You can also launch `jupyter lab` and run `notebooks/04` through `notebooks/08` directly on the anonymized dataset.
 
-### Option 2: Run It on Your Own Fitbit / Google Health Data
-Works worldwide in **any timezone** and supports both legacy Fitbit CSV exports (2024–2025) and newer Google Health Takeout schemas (2025–2026):
+On a fresh clone, the script reads the [public daily dataset](data/anonymized_daily_cohort.csv) and reports summary statistics, the Sleep Score model fit, and a comparison of sleep-duration groups. The dataset contains **835 daily rows**, including **741 nights with sleep logs**, from August 2024 through December 2026. It retains day order and calendar month while omitting exact dates. The underlying export contained about 26.7 million heart-rate readings and 62,510 sleep-stage intervals. The repository includes daily summaries of those records and selected figures.
 
-1. **Export your data:** Visit [Google Takeout](https://takeout.google.com/), select **Fitbit** (or **Google Fit / Health**), and download the `.zip` archive.
-2. **Place your folders:** Unzip the archive and place the sleep CSV folder into `sleep_data/` and the heart-rate/HRV/readiness CSV folders into `heart_rate_data/` inside this project directory.
-3. **Set your timezone:** Open `notebooks/02_build_master_daily.ipynb` and `notebooks/03_build_raw_parquet.ipynb`, and set `LOCAL_TZ` at the top of Cell 1:
-   ```python
-   LOCAL_TZ = "America/New_York"  # Examples: "Europe/London", "Asia/Kolkata", "Asia/Tokyo"
-   ```
-4. **Run the pipeline:** Execute notebooks `01` through `08` in order. Your personal raw files stay safely on your computer (automatically blocked from Git commits by `.gitignore`).
+## Research questions and findings
 
----
+| Question | Analysis and result |
+| --- | --- |
+| How closely can exported measurements explain the Fitbit Sleep Score? | I fit a piecewise linear model on 718 nights with complete inputs. The fitted scores had an in-sample $R^2$ of 0.9266 and a mean absolute error of 1.37 points. I set the breakpoint at eight hours, and the fitted association between duration and score was weaker above that point. [Model notebook](notebooks/06_sleep_score_audit.ipynb) |
+| How sensitive are nightly sleep-stage totals to classification error? | I adjusted the Fitbit stage totals by inverting the $4 \times 4$ confusion matrix that Dr. Rob ter Horst reported in his Fitbit Inspire 3 comparison with the Dreem 2 EEG headband. I also built an experimental score (`phys_sleep_score`) combining duration and continuity, adjusted stage proportions, heart-rate and HRV measures, and sleep-midpoint regularity. [Stage and score notebook](notebooks/07_custom_sleepAlg.ipynb) |
+| How did sleep duration relate to heart-rate measures in my records? | I grouped nights by duration and compared next-day resting heart rate (RHR) and overnight heart-rate variability (HRV, measured as RMSSD). In the public-data run, the 6.5–7.0-hour group ranked highest on a combined measure favoring lower RHR and higher HRV (204 nights in that group). [Duration notebook](notebooks/09_sleep_sweet_spot.ipynb) |
+| How did overnight heart-rate timing vary with my sleep schedule? | I estimated the timing of the lowest rolling 30-minute heart-rate average during sleep and compared it with the midpoint between bedtime and wake time. [Timing notebook](notebooks/08_circadian_and_hr_dip.ipynb) |
 
-## Visual Results & Key Findings
+![Scatter plot comparing Fitbit Sleep Scores with scores fitted from exported measurements](figures/fig2_fitbit_score_audit.png)
 
-### 1. Reverse-Engineering Google's Sleep Score ($R^2 = 0.9266$)
-![Fitbit Score Audit](figures/fig2_fitbit_score_audit.png)
-- **What the chart shows:** Each dot compares Fitbit's official Sleep Score (x-axis) against our transparent piece-wise linear equation (y-axis) across $n = 718$ nights.
-- **Key takeaway:** Google's formula uses a **hard 8-hour (480-minute) ceiling**. Up to 8 hours, each minute of sleep adds `+0.0553 pts/min` (`+3.32 pts/hr`), but past 8 hours the slope drops 10× to `+0.0055 pts/min`. REM sleep (`+0.0997 pts/min`) is weighted **2.6× higher** than Deep sleep (`+0.0379 pts/min`), while restlessness (`-51.77`) and micro-awakenings (`-0.117 pts/event`) deduct points.
+Additional figures show [longitudinal trends](figures/fig1_longitudinal_baselines.png), [stage estimates and the experimental score](figures/fig3_debiasing_and_phys_score.png), [sleep timing and overnight heart rate](figures/fig4_circadian_and_hr_nadir.png), and [heart-rate measures grouped by sleep duration](figures/fig5_personal_sleep_sweet_spot.png).
 
-### 2. Debiasing Sleep Stages ($C^{-1}$) & Clinical Sleep Score (`phys_sleep_score`)
-![EEG Stage Debiasing and Custom Score](figures/fig3_debiasing_and_phys_score.png)
-- **What the chart shows:** Left: raw optical wrist estimates vs. EEG-equivalent Deep and REM percentages after inverting the Dreem 2 confusion matrix ($\kappa = 2.21$). Right: 14-day rolling comparison between Google's consumer score and our clinical `phys_sleep_score`.
-- **How `phys_sleep_score` is constructed (0–100 scale, zero supervised tuning on heart rate):**
-  - **Duration Plateau (20 pts):** Awards full points between **7.5 h and 8.5 h** (`450–510 min`) with a smooth Gaussian taper outside, avoiding unfair penalties on healthy weekend catch-up sleep while discouraging chronic `<7 h` sleep debt.
-  - **EEG-Debiased Stage Architecture (30 pts):** Evaluates unbiased Deep and REM durations.
-  - **Autonomic Restoration (35 pts):** Combines sleeping heart-rate dip below waking RHR and 14-day z-scored overnight HRV (`RMSSD`).
-  - **Circadian Midpoint Stability (15 pts):** Penalizes erratic bedtime/wake shifts (`midpoint_shift_hrs`), capturing biological clock regularity omitted from consumer scores.
+### Comparing the two scores
 
-### 3. Finding Your Personal Sleep Sweet Spot
-![Personal Sleep Sweet Spot](figures/fig5_personal_sleep_sweet_spot.png)
-- **What the chart shows:** Prior-night sleep duration binned in 30-minute increments (x-axis) plotted against **Next-Day Resting Heart Rate** (left, lower = better recovery) and **Overnight HRV RMSSD** (right, higher = stronger parasympathetic rebound).
-- **How to read it:** Rather than plotting sleep duration against a sleep score (which would create circular logic), this chart uses independent cardiovascular markers to locate the exact duration window (shaded in green) where resting heart rate bottoms out and HRV peaks.
+I compared the Fitbit Sleep Score and my experimental score with the following day’s RHR and the following night’s HRV. Using the notebook’s complete-case filter, 684 daily rows from the public dataset entered the comparison. These are descriptive Pearson correlations from the same person’s time series. [Score comparison notebook](notebooks/07_custom_sleepAlg.ipynb)
 
-### 4. Two-Year Circadian Phase & Autonomic Recovery Trajectory
-![Circadian and HRV Trajectory](figures/fig4_circadian_and_hr_nadir.png)
-- **What the chart shows:** 14-day rolling sleep duration, sleep midpoint vs. 30-minute HR minimum (`nadir`), and overnight HRV across 2024–2026.
-- **Real-world physiological overload & rebound:** The pipeline captures a multi-month academic/training strain cycle from Dec 2025 (`121.2 ms` HRV, `60.0 bpm` RHR, `6.85 h` sleep) to an Oct 2026 trough (`72.9 ms` HRV, `64.2 bpm` RHR, `6.11 h` sleep), followed by an autonomic rebound in Nov 2026 as sleep duration recovered.
+| Outcome | Fitbit Sleep Score | Experimental score |
+| --- | ---: | ---: |
+| Next-day resting heart rate | −0.279 | −0.306 |
+| Next-night HRV (RMSSD) | +0.126 | +0.190 |
 
----
+## Working with your own export
 
-## Technical & Methodological Highlights (For Reviewers)
+1. Download your Fitbit export from [Google Takeout](https://takeout.google.com/). Put sleep CSVs directly in `sleep_data/` and cardiovascular CSVs under `heart_rate_data/`. The raw heart-rate notebook expects `heart_rate_data/hr_raw/heart_rate_*.csv`.
+2. Set `LOCAL_TZ` in the [daily build notebook](notebooks/02_build_master_daily.ipynb). Several notebooks expect the checkout at `~/sleep_project`. If you use another location, update those paths. The [raw Parquet notebook](notebooks/03_build_raw_parquet.ipynb) also hard-codes `Asia/Kolkata` and a timestamp correction specific to my export. Review both against your timestamps before processing your data.
+3. Start `jupyter lab` from the repository root and run notebooks `02` and `03` to build the daily and raw Parquet files. Run analysis notebooks `04`, `06`, `07`, `08`, and `09` in that order. Run only the first four cells in notebook `08`. Its final cell generates release files, including this README and the public CSV. Notebook `01` contains optional checks I used when inspecting my export.
 
-### Vendor Timestamp Migration Bug Discovery (`+05:30` Double-Shift)
-Auditing raw Takeout exports across Google's mid-2025 schema migration uncovered a systemic vendor bug: pre-July 2025 sleep sessions serialized local wall-clock timestamps with a `Z` (UTC) suffix, shifting **227 nights** and **62,510 sleep-stage segments** forward by the user's local UTC offset (`+05:30` in IST). Notebooks `02` and `03` dynamically compute `MIGRATION_OFFSET` from `LOCAL_TZ` and realign affected records prior to circadian nadir extraction.
+In my export, some sleep-session timestamps before July 2025 appeared to store local time with a UTC suffix. Notebook `02` uses a midpoint-based rule to identify and realign suspected records. Timestamp alignment matters when joining whole-night sleep logs to heart-rate readings.
 
-### Head-to-Head Autonomic Benchmark ($n = 361$ Consecutive Days)
-| Next-Day Autonomic Outcome | Google / Fitbit Score ($r$) | Clinical `phys_sleep_score` ($r$) | Statistical Interpretation |
-| :--- | :---: | :---: | :--- |
-| **Next-Day Resting Heart Rate** | `-0.384` | `-0.368` | Overlapping 95% CIs (`[-0.469, -0.292]` vs. `[-0.454, -0.275]`) |
-| **Next-Night HRV (RMSSD)** | `+0.172` | `+0.125` | Both significantly positive ($p < 0.02$) |
-| **Next-Day Readiness Score** | `+0.168` | `+0.149` | Google Readiness directly ingests Fitbit Sleep Score as an input |
+## Scope and limitations
 
-### Methodological Limitations & Scope
-- **Single-Subject Longitudinal Design ($N = 1$):** Quantitative thresholds reflect one young adult athlete (`835` days); the pipeline is designed for per-individual calibration rather than population-wide normative inference.
-- **Consumer Optical PPG Constraints:** Wrist-worn PPG sensors are susceptible to motion artifacts and lack electroencephalography (EEG) electrodes; $C^{-1}$ matrix inversion corrects expected group-level stage bias but cannot recover single-epoch micro-architecture.
-- **Observational Confounding in Long Sleep (`>8.5 h`):** In free-living telemetry, unusually long sleep bouts occasionally reflect acute illness or heavy physical exhaustion rather than causal oversleeping.
+- This is a single-person observational study. Training, illness, schedule changes, and missing measurements can all affect the associations. The duration comparison describes my records and cannot establish an individual sleep requirement.
+- The Fitbit score model describes the fit on the nights used to build it. Its performance does not establish the vendor’s formula or show how well it would predict scores from other people or devices.
+- The stage adjustment assumes that the reference confusion matrix applies to my records. The corrected values are estimates of nightly totals. The experimental score has no clinical validation, and I use the overnight heart-rate minimum as a descriptive timing measure.
+- The public CSV can reproduce the script’s summary and includes derived fields for further analysis. Rebuilding those fields from the original heart-rate readings and sleep-stage intervals requires the raw export.
 
----
+## Acknowledgments
 
-## Repository Layout
+I thank Dr. Rob ter Horst (*The Quantified Scientist*) for making his Fitbit Inspire 3 sleep-stage comparison publicly available. In the stage-adjustment notebook, I use Fitbit classifications as rows and Dreem 2 reference classifications as columns, then normalize the columns before inverting the matrix.
 
-```text
-├── notebooks/
-│   ├── 01_counting_files.ipynb         # Takeout directory crawl & raw CSV schema audit
-│   ├── 02_build_master_daily.ipynb     # Timezone-portable ETL, migration bug fix & 7d/28d ACWR
-│   ├── 03_build_raw_parquet.ipynb      # High-frequency stage & 26.67M-row pulse Parquet compiler
-│   ├── 04_explore_and_plot.ipynb       # Longitudinal baselines & lag-1 training strain audit
-│   ├── 06_sleep_score_audit.ipynb      # Piece-wise linear least-squares audit (R² = 0.9266)
-│   ├── 07_custom_sleepAlg.ipynb        # C⁻¹ EEG stage debiasing & phys_sleep_score validation
-│   └── 08_circadian_and_hr_dip.ipynb   # 30m HR nadir search, nocturnal dipping & circadian phase
-│   └── 09_sleep_sweet_spot.ipynb     # Dose-response sleep duration vs. next-day RHR & HRV
-├── data/
-│   └── anonymized_daily_cohort.csv     # Date-stripped 835-day dataset for instant reproduction
-├── figures/                            # Publication-grade 300 DPI visualizations
-├── run_audit.py                        # One-command CLI verification & summary script
-├── requirements.txt
-└── .gitignore
-```
+## References
+
+- **ter Horst, R. (2022).** *Fitbit Inspire 3: Full Scientific Review*. The Quantified Scientist, YouTube. The sleep-stage test shows the Fitbit Inspire 3 versus Dreem 2 confusion matrix used in the [stage and score notebook](notebooks/07_custom_sleepAlg.ipynb). [Video at 12:10](https://www.youtube.com/watch?v=vGPV8CYGwrI&t=730s)
+- **Arnal, P. J., et al. (2020).** The Dreem Headband compared to polysomnography for electroencephalographic signal acquisition and sleep staging. *Sleep*, 43(11), zsaa097. This laboratory study compared Dreem headband recordings and sleep staging with polysomnography. [doi:10.1093/sleep/zsaa097](https://doi.org/10.1093/sleep/zsaa097)
+- **Hulin, B. T., Gabbett, T. J., Lawson, D. W., Caputi, P., & Sampson, J. A. (2016).** The acute:chronic workload ratio predicts injury: high chronic workload may decrease injury risk in elite rugby league players. *British Journal of Sports Medicine*, 50(4), 231–236. This study used one-week and four-week workloads. I adapted those windows to rolling Fitbit cardio-load averages in the [daily build notebook](notebooks/02_build_master_daily.ipynb). [doi:10.1136/bjsports-2015-094817](https://doi.org/10.1136/bjsports-2015-094817)
+- **Gabbett, T. J. (2016).** The training–injury prevention paradox: should athletes be training smarter and harder? *British Journal of Sports Medicine*, 50(5), 273–280. This paper gives the 0.8–1.3 acute-to-chronic workload ratio band that I use as a descriptive label for my data. [doi:10.1136/bjsports-2015-095788](https://doi.org/10.1136/bjsports-2015-095788)
+- **Task Force of the European Society of Cardiology and the North American Society of Pacing and Electrophysiology (1996).** Heart rate variability: standards of measurement, physiological interpretation, and clinical use. *Circulation*, 93(5), 1043–1065. The task force defines RMSSD, the root mean square of successive differences between normal beat intervals, as a time-domain HRV measure. [doi:10.1161/01.CIR.93.5.1043](https://doi.org/10.1161/01.CIR.93.5.1043)
+- **Shaffer, F., & Ginsberg, J. P. (2017).** An Overview of Heart Rate Variability Metrics and Norms. *Frontiers in Public Health*, 5, 258. This review provides the basis for interpreting the overnight RMSSD values in this project as an indirect measure of cardiac vagal modulation. [doi:10.3389/fpubh.2017.00258](https://doi.org/10.3389/fpubh.2017.00258)
