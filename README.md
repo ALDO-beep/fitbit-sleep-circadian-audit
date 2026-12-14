@@ -45,7 +45,7 @@ I compared the Fitbit Sleep Score and my experimental score with the following d
 2. Set `LOCAL_TZ` in the [daily build notebook](notebooks/02_build_master_daily.ipynb). Several notebooks expect the checkout at `~/sleep_project`. If you use another location, update those paths. The [raw Parquet notebook](notebooks/03_build_raw_parquet.ipynb) also hard-codes `Asia/Kolkata` and a timestamp correction specific to my export. Review both against your timestamps before processing your data.
 3. Start `jupyter lab` from the repository root and run notebooks `02` and `03` to build the daily and raw Parquet files. Run analysis notebooks `04`, `06`, `07`, `08`, and `09` in that order. Run only the first four cells in notebook `08`. Its final cell generates release files, including this README and the public CSV. Notebook `01` contains optional checks I used when inspecting my export.
 
-In my export, some sleep-session timestamps before July 2025 appeared to store local time with a UTC suffix. Notebook `02` uses a midpoint-based rule to identify and realign suspected records. Timestamp alignment matters when joining whole-night sleep logs to heart-rate readings.
+In my export, some sleep-session timestamps before July 2025 appeared to store local time with a UTC suffix. Notebook `02` checks the server's sync time and compares candidate sleep windows using Steps or raw HeartRate CSVs when available. Place optional Steps CSVs under `heart_rate_data/` alongside your other intraday data. [Timestamp correction methodology](METHODOLOGY.md)
 
 ## Scope and limitations
 
